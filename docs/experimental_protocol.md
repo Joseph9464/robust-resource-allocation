@@ -91,3 +91,14 @@ compares decision quality under a fixed optimizer and dispatch policy.
 It does not fit a model to an allocation loss. Decision-focused learning,
 where the downstream objective informs model training, remains a research
 direction.
+
+## Interpreting synthetic instances
+
+The generator uses one abstract distribution. Its quantities can be mapped
+to network link capacity and traffic, server capacity and workloads, shared
+infrastructure capacity and services, or campaign inventory and delivery
+requests. For a particular application, choose a common accounting unit,
+define compatibility and estimate cost per unit from that application.
+The current data do not emulate application-specific traffic or market
+behavior. Single-domain failure stress checks remove the resources carrying
+that domain label and score the service that survives.

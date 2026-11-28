@@ -16,4 +16,4 @@ Each phase requires executable verification, a README update, and documentation 
 | 10 | Optional forecasting | Chronological evaluation and comparison of forecast and decision quality |
 | 11 | Scientific report, learning guide, interview and portfolio | Reproduce results from documented commands and compile the LaTeX report |
 
-Large neighborhood search is optional after phase 8. Phase 1 focuses on nominal data and leaves disruption scenarios and extended constraints to their respective phases.
+Phases 1–11 are implemented and validated on the documented synthetic workflow. The project includes the scientific report, the guide, the interview material and the portfolio summaries. Large neighborhood search and decision-focused training are optional research extensions.

@@ -1,13 +1,22 @@
 # Robust Multi-Period Many-to-Many Resource Allocation under Uncertainty
 
-Personal research project developed in the context of the Master 2 in
-Mathematics and Applications, ACSYON track, at the University of Limoges.
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
+[![Tests with Pytest](https://img.shields.io/badge/Tests-Pytest-3776AB)](.github/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/License-MIT-29704C)](LICENSE)
+[![Pyomo and HiGHS](https://img.shields.io/badge/Optimization-Pyomo%20%7C%20HiGHS-136A70)](docs/mathematical_formulation.md)
 
-Several resources may serve the same request, and each resource may serve several
-requests. The research goal is to quantify the trade-off between service value,
-reconfiguration cost and protection against uncertain demand. The current
-implementation generates synthetic instances and solves the nominal
-model on one selected period or jointly over the planning horizon using Pyomo and HiGHS.
+Independent research portfolio project for the Master 2 in Mathematics
+and Applications, ACSYON track, University of Limoges.
+
+Several resources may serve the same request, and each resource may serve
+several requests. The project quantifies the trade-offs between service,
+reallocation costs and protection against uncertain demand. It includes
+deterministic and operational MILPs, box and budgeted robust policies,
+stochastic recourse, rolling horizon, greedy and local-search baselines,
+and a forecasting-to-allocation experiment.
+
+[Scientific report](docs/report.pdf) · [Scientific summary](docs/scientific_summary.pdf) ·
+[Recruiter brief](docs/recruiter_brief.pdf) · [Benchmark results](results/benchmark/summary.csv)
 
 ## Quick start
 
@@ -28,6 +37,12 @@ The CLI reports aggregate capacity and demand by period. Run
 `python main.py --help` for supported options. Instance generation is seeded
 and covers four sizes, from 5 resources and 10 requests to 100 resources and
 500 requests. Fixed seeds reproduce inputs with the same NumPy version.
+
+The base test install skips the optional forecasting module when scikit-learn
+is absent. To install the complete reference setup on Python 3.12, run
+`python -m pip install -c requirements.txt -e '.[dev,experiments,forecasting]'`.
+The [CI workflow](.github/workflows/ci.yml) installs the full test suite.
+The badges identify the tools and license.
 
 ## Phase 1 validation
 
@@ -254,49 +269,41 @@ The [per-run results](results/forecasting/runs.csv) include both metrics.
 - `src/resource_allocation/models/multi_period.py` links period models through flow changes.
 - `src/resource_allocation/algorithms/exact_solver.py` runs HiGHS and extracts results.
 - `src/resource_allocation/algorithms/greedy.py` builds a feasible allocation without a solver.
-- `src/resource_allocation/models/robust_box.py` builds the box counterpart and dispatches reserved capacity.\n- `src/resource_allocation/models/robust_budgeted.py` dualizes coupled load and shortage constraints.
+- `src/resource_allocation/models/robust_box.py` builds the box counterpart and dispatches reserved capacity.
+- `src/resource_allocation/models/robust_budgeted.py` dualizes coupled load and shortage constraints.
 - [Mathematical formulation](docs/mathematical_formulation.md) defines the
   nominal objective, units and tight bounds.
 - [Development roadmap](ROADMAP.md) lists the planned methods and validation gates.
 
-## Current scope
+## Research and learning materials
 
-Phases 1–10 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning, rolling horizon, operational limits and local search. Data are entirely synthetic.
-The generator ensures every request has a compatible resource. Capacity can
-still fall short of total demand. Failure-domain labels are available for
-later work on outages and resilience. Robust optimization,
-benchmarks and plots are tracked in the roadmap.
+- [Mathematical formulation](docs/mathematical_formulation.md), [experimental protocol](docs/experimental_protocol.md)
+  and [literature review](docs/literature_review.md).
+- [Learning guide in French](docs/learning_guide.md) and
+  [technical interview preparation](docs/interview_preparation.md), including bilingual pitches.
+- [Five executed notebooks](notebooks) and [portfolio copy](docs/portfolio.md).
 
-The phase 1 concepts to master are the many-to-many flow structure, the demand
-balance, the activation bound and the difference between input validation and
-solution feasibility.
+Use a Jupyter Python kernel from the environment with the full project
+extras installed to rerun the notebooks. To rebuild the report tables and
+the PDF with a local TeX Live installation, run the following from the
+repository root.
 
-For phase 2, be able to derive the activation bound, compute the toy optimum,
-explain how fixing shortage to zero can make the model infeasible, and
-distinguish an incumbent from an upper bound in a maximization problem.
+~~~bash
+python experiments/export_report_tables.py
+latexmk -pdf -outdir=/tmp/resource-allocation-report docs/report.tex
+~~~
 
-For phase 3, derive the two linear inequalities for absolute changes and
-explain why the three-period joint optimum can differ from the sum of
-single-period optima after charging switches.
+For Overleaf, keep the `docs/` and `results/` directory layout, select
+`docs/report.tex` as the main document and compile with pdfLaTeX.
 
-For phase 4, derive the marginal value of an edge, explain why the greedy
-ordering can miss the optimum, and distinguish the integrality gap from the
-solver's MIP gap and the heuristic's objective loss.
-\nFor phase 5, prove why the upper corner is sufficient, distinguish reservation
-from dispatch, and explain why the robust score uses nominal revenue and
-worst-case shortage penalties.
+## Limitations and research directions
 
-For phase 6, derive the support-function dual, interpret a fractional Gamma,
-and explain how a fixed routing fraction generates adaptive dispatch.
-
-For phase 7, explain which decisions are shared across scenarios, when recourse
-observes demand, and how the rolling policy avoids looking ahead at demand.
-
-For phase 8, explain the bandwidth units, distinguish a resource from its
-failure domain, and show how the independent checker rejects conflicting flows.
-
-For phase 9, explain paired held-out evaluation, raw versus implemented
-feasibility, and why nominal opportunity cost differs from the robust objective.
-
-For phase 10, explain the chronological split, distinguish empirical coverage
-from a guarantee, and connect asymmetric allocation costs to forecast errors.
+The data are entirely synthetic, with three infrastructure seeds in the
+main benchmark. The comparison uses different levels of information and
+recourse, and the size ladder stops at 20 resources, 50 requests and
+seven periods. Operational resilience models a single domain loss without
+rerouting. Stochastic planning is risk-neutral. Forecast intervals have
+empirical marginal coverage. Large neighborhood search, CVaR, richer
+fault recourse and decision-focused training remain extensions. See the
+[research roadmap](ROADMAP.md) and [scientific report](docs/report.pdf)
+for the assumptions and results.

@@ -1,0 +1,297 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=24mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+\IfFileExists{docs/tables/benchmark.tex}{\def\docdir{docs/}\def\resdir{results/}}%
+  {\def\docdir{}\def\resdir{../results/}}
+\title{Robust Multi-Period Many-to-Many Resource Allocation under Demand Uncertainty:
+Modeling, Algorithms and Numerical Experiments}
+\author{Joseph (Joseph9464)\\Master 2 Mathematics and Applications, ACSYON track\\University of Limoges}
+\date{November 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We develop a Python framework for allocating shared resources across periods
+under uncertain demand. It combines deterministic optimization, exact box and
+budgeted counterparts for specified policies, scenario-based stochastic
+planning, and receding-horizon decisions. Seven policies are compared on 30
+paired synthetic trajectories. Rolling horizon achieves the highest mean
+realized value in this protocol, where it observes current demand before
+deciding. The budgeted policy at $\Gamma=2$ exceeds 2.22\% of raw capacity rows
+on draws from the full box. A chronological forecasting experiment also shows
+that prediction error and allocation value can rank forecasters differently.
+\end{abstract}
+
+\section{Introduction}
+A resource may serve multiple requests and a request may split across
+compatible resources. Selecting a cheap allocation independently in each
+period can incur costly changes. Under uncertain demand the planner must
+also decide what to commit in advance and what to adapt after observation.
+This independent academic project compares several decision rules under a
+common realized score. Its contribution is a reproducible implementation
+and an empirical comparison of established optimization ideas. All data
+are synthetic.
+
+\section{Related work}
+The generalized assignment problem attaches each job to one capacitated
+agent \cite{assignment}. Our quantities can split across resources.
+Rolling-horizon decision making is studied in \cite{rolling}.
+Robust counterparts and adjustable decisions are developed in \cite{robust}.
+Budgeted uncertainty for discrete optimization and its dualization are
+treated in \cite{network,price}. Two-stage stochastic programming
+distinguishes shared plans from scenario recourse \cite{stoch}.
+Predict-then-optimize and decision-focused learning motivate evaluating
+predictive accuracy and economic outcomes separately \cite{spo,dfl}.
+
+\clearpage
+\section{Problem description}
+Index resources, requests and periods by $i\in I$, $j\in J$ and $t\in T$.
+Capacities $C_{it}$ and nominal demands $d_{jt}$ use common quantity units.
+Compatibility $a_{ij}$ is binary. Service credit $v_j$, penalty $p_j$ and
+link cost $c_{ij}$ use currency per unit. The switching rate $\kappa$
+charges for absolute changes in allocated flow.
+
+\section{Mathematical formulation}
+For binary activation $x$, flow $y\ge0$ and shortage $u\ge0$,
+\begin{align}
+ \sum_j y_{ijt}&\le C_{it}, &
+ \sum_i y_{ijt}+u_{jt}&=d_{jt},\\
+ x_{ijt}&\le a_{ij}, &
+ y_{ijt}&\le\min(C_{it},d_{jt})x_{ijt}.
+\end{align}
+The link bound follows from conservation and source capacity. For $t>0$,
+impose $z_{ijt}\ge\pm(y_{ijt}-y_{ij,t-1})$ with $z\ge0$ and maximize
+\[
+ \sum_{jt}[v_j(d_{jt}-u_{jt})-p_ju_{jt}]
+ -\sum_{ijt}c_{ij}y_{ijt}-\kappa\sum_{ij,t>0}z_{ijt}.
+\]
+Offline planning has no initial charge. A rolling window can charge for
+changes from the preceding allocation. Mandatory service fixes $u=0$.
+
+\section{Deterministic optimization}
+With demand five and compatible capacities two and four, per-unit service
+value four and costs one and three, the optimum uses two and three units
+and earns nine. For the saved small instance with seed 42, the joint
+nominal model gives 436.85, versus 411.29 for independently optimized
+periods evaluated under the same switching criterion.
+
+The operational model adds bounded purchased capacity $e_{it}$ to $C_{it}$
+and charges its unit cost. Bandwidth is separately bounded by
+$\sum_j b_jy_{ijt}\le B_{it}$. Isolated requests $j,k$ obey
+$x_{ijt}+x_{ikt}\le1$. Let $g(i)$ be the failure domain of resource $i$.
+For each failed domain $f$, require
+$\sum_{i:g(i)\ne f}y_{ijt}\ge\rho_jd_{jt}$, with no rerouting.
+The nominal activation variables are redundant in flow space.
+Operational isolation can make them essential.
+
+\clearpage
+\section{Robust optimization}
+\subsection{Interval uncertainty}
+Demand ranges between $\max(0,d_{jt}-\Delta_{jt})$ and
+$\bar d_{jt}=d_{jt}+\Delta_{jt}$. Reserve $y_{ijt}$ before observation,
+with request totals $q_{jt}=\sum_i y_{ijt}\le\bar d_{jt}$. Proportional
+dispatch can deliver $\min(\xi_{jt},q_{jt})$ after observation.
+Since $(\xi_{jt}-q_{jt})_+$ increases with $\xi_{jt}$, the exact robust
+shortage cap satisfies $q_{jt}+u_{jt}\ge\bar d_{jt}$. The implementation
+uses equality to report a tight cap. The upper corner is admissible
+and attains all worst shortages together.
+
+For credited service use $0\le s_{jt}\le d_{jt}$ and $s_{jt}\le q_{jt}$.
+The objective credits $v_js_{jt}$, penalizes $p_ju_{jt}$ and charges
+for the reservation and its variation. This credits nominal value
+while penalizing worst shortage. Zero deviation recovers the nominal
+model.
+
+\subsection{Budgeted uncertainty}
+Fix routing fractions $r_{ijt}\ge0$ with $\sum_i r_{ijt}\le1$.
+After observation dispatch $r_{ijt}(d_{jt}+\Delta_{jt}e_{jt})$.
+Each period has its own budget $\sum_j|e_{jt}|\le\Gamma$, with
+$|e_{jt}|\le1$ and nonnegative demand. For resource load the uncertain
+coefficients are $a_j=\Delta_{jt}r_{ijt}\ge0$, so upward shocks suffice.
+The feasible, bounded support LP and its dual give
+\begin{align}
+ H_\Gamma(a)
+ &=\max\left\{\sum_j a_je_j:0\le e_j\le1,\ \sum_j e_j\le\Gamma\right\}\\
+ &=\min\left\{\Gamma\lambda+\sum_j\mu_j:
+              \lambda+\mu_j\ge a_j,\ \lambda,\mu_j\ge0\right\}.
+\end{align}
+Each resource row enforces
+$\sum_j d_{jt}r_{ijt}+\Gamma\lambda_{it}+\sum_j\mu_{ijt}\le C_{it}$.
+The row couples multiple uncertain requests. Fractional budgets take a
+fraction of the next largest coefficient. The shortage penalty uses
+the same support function with $a_j=p_j\Delta_{jt}(1-\sum_i r_{ijt})$.
+Revenue, flow and switching costs otherwise use nominal flow.
+
+At $\Gamma=0$ nominal performance is recovered. At $\Gamma=|J|$
+routing covers the whole box. The phase 5 box model has a separate
+policy and cost basis built on absolute reservations. For two requests
+of nominal demand five and deviation two on a resource of capacity
+12, full service requires $10+2\Gamma\le12$.
+
+\clearpage
+\section{Stochastic optimization}
+Let $\pi_s>0$ be scenario weights summing to one and $D^s_{jt}$ their
+demand. Choose a shared link reservation $q_{ijt}$ subject to capacity
+and compatibility. In each scenario choose $0\le y^s_{ijt}\le q_{ijt}$
+with $\sum_i y^s_{ijt}+u^s_{jt}=D^s_{jt}$. Shared $q$ enforces
+first-stage non-anticipativity. Given $q$, dispatch separates by period.
+With reservation rate $\eta$ maximize
+\begin{multline}
+ \sum_s\pi_s\left[\sum_{jt}\{v_j(D^s_{jt}-u^s_{jt})-p_ju^s_{jt}\}
+                   -\sum_{ijt}c_{ij}y^s_{ijt}\right]\\
+ -\eta\sum_{i,j,t}q_{ijt}
+ -\kappa\sum_{i,j,t>0}|q_{ijt}-q_{ij,t-1}|.
+\end{multline}
+The criterion is risk-neutral. Mandatory service applies to the supplied
+scenarios. Performance outside that finite sample is assessed separately.
+
+\section{Solution algorithms}
+Pyomo builds models and HiGHS solves the MILPs and relaxations.
+For maximization the best bound is an upper bound. A time-limited
+incumbent may leave an optimality gap. Nominal fractional activations
+can always be completed with binary activations at the same objective.
+
+\subsection{Pseudocode}
+\begin{enumerate}
+ \item \textbf{Greedy.} Start at zero. Sort compatible edges with positive
+ margin by request priority, then by $v_j+p_j-c_{ij}$. Assign the minimum
+ of residual source capacity and demand to each edge in order.
+ \item \textbf{Local search.} Start from greedy flows across periods.
+ Enumerate add, remove, swap and reassignment moves on one period.
+ Recompute the joint objective. Audit and accept the best strictly
+ improving feasible move. Stop at stagnation or the configured move limit.
+ \item \textbf{Rolling horizon.} Observe current demand, use it as persistence
+ forecast, optimize the truncated horizon with the known capacity calendar
+ and apply the first allocation. Use it as the next step's initial state.
+ Stop if there is no incumbent.
+\end{enumerate}
+Greedy sorting costs $O(E\log E)$ for $E$ eligible edges, after reading
+dense inputs. The local neighborhood provides no global certificate.
+
+\clearpage
+\section{Experimental protocol}
+Three instances have five resources, ten requests and three periods.
+Stochastic training uses five independent draws per seed. Evaluation
+uses ten disjoint draws per seed, shared across policies, and a separate
+all-upper stress case. Nominal data have weekly seasonality and group
+shocks. Conditional scenario perturbations are independently sampled.
+
+Fixed plans dispatch proportionally within reservations. The budgeted
+policy computes raw flows from its fractions. On overload, proportionally
+scale flows on the affected resource while recording the raw violation.
+Rolling horizon observes current demand before deciding. Every completed
+trajectory passes an independent feasibility audit.
+
+The common score credits realized service and subtracts allocated-flow
+costs, shortage penalties and realized switching charges. Reservation
+fees remain in the stochastic training objective. Reported descriptive
+statistics cover 30 paired trajectories, which share infrastructure
+within each seed.
+
+\section{Numerical results}
+\subsection{Paired evaluation}
+\begin{table}[h]
+\centering
+\caption{Held-out realized value and raw capacity violations.}
+\input{\docdir tables/benchmark.tex}
+\end{table}
+All policies complete all trajectories. At $\Gamma=2$, the raw budgeted
+policy exceeds 2.22\% of capacity rows on the full-box draws and 91.11\%
+at the all-upper corner, generally outside its budget.
+\begin{figure}[h]
+\centering
+\includegraphics[width=.77\linewidth]{\resdir benchmark/figures/11_score_distribution.pdf}
+\caption{Distribution of net value under the common realized score.}
+\end{figure}
+
+\clearpage
+\subsection{Sensitivity and scaling}
+The one-factor sweep changes uncertainty, budget, resource count,
+request count, periods, switching cost, capacity, rolling horizon and
+survival fraction. The nominal price of robustness is the nominal optimum
+minus the nominal value of the optimized robust policy. Both terms use
+the same maximizing objective. The price need not increase monotonically
+because the robust policies trade off different worst-case penalties.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.72\linewidth]{\resdir benchmark/figures/08_price_of_robustness.pdf}
+\caption{Nominal opportunity cost of budgeted policies at selected values of $\Gamma$.}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=.72\linewidth]{\resdir benchmark/figures/10_scaling.pdf}
+\caption{Measured deterministic solution times. All three seeds at each
+size reach optimal status, up to 20 resources, 50 requests and seven periods.}
+\end{figure}
+
+\clearpage
+\subsection{Prediction and downstream decisions}
+Fit five forecasting methods on 56 periods, calibrate on the following
+21 and test on the final 21. Inputs use past observations and weekly
+temporal features. Calibration fixes one empirical absolute residual
+radius per request. Each test origin plans for the point prediction or
+its calibrated box before seeing realized demand.
+
+\begin{table}[h]
+\centering
+\caption{Mean forecasting and downstream performance over three seeds.}
+\input{\docdir tables/forecasting.tex}
+\end{table}
+With calibrated boxes on seed 42, gradient boosting attains 3569.26
+against 3566.68 for linear regression, despite a larger MAE (0.896
+against 0.824). Averaged across seeds, linear regression leads on both
+metrics. Capacity, cost weights and uncertainty widths mediate the
+translation from prediction to decision quality.
+
+\section{Discussion}
+The online method leads under the common score and has timely demand
+information unavailable to fixed policy planners. The stochastic policy
+leads among the fixed plans in this sample. The box guarantee covers a
+simultaneous peak, so better empirical value under ordinary draws
+does not establish stronger protection. Local search improves greedy
+planning by accounting for switching costs during feasible moves.
+
+\section{Limitations}
+The data have no industrial calibration. Three seeded infrastructures
+give descriptive results and do not support population-level inference.
+Costs and one-domain faults simplify operations. Positive survival
+requirements for every request are infeasible on the three default
+instances. Network compatibility can limit domain diversity. Scenario
+optimization is risk-neutral and the rolling forecaster uses persistence.
+Forecast coverage is empirical on dependent observations. Marginal
+intervals provide no simultaneous box coverage guarantee.
+
+\clearpage
+\section{Conclusion and future work}
+The framework provides reproducible formulations, verified heuristics
+and comparative synthetic experiments. The results show how uncertainty
+sets, information timing and costs affect the comparison. Extensions
+include risk-averse stochastic objectives, empirical calibration of
+uncertainty, failure recourse, faster sparse formulations and
+decision-focused training.
+
+\begin{thebibliography}{9}
+\bibitem{assignment} D.~G. Cattrysse and L.~N. Van Wassenhove.
+A survey of algorithms for the generalized assignment problem.
+\emph{European Journal of Operational Research}, 60(3):260--272, 1992.
+\bibitem{rolling} S.~P. Sethi and G.~Sorger. A theory of rolling horizon
+decision making. \emph{Annals of Operations Research}, 29:387--415, 1991.
+\bibitem{robust} A.~Ben-Tal, L.~El Ghaoui, and A.~Nemirovski.
+\emph{Robust Optimization}. Princeton University Press, 2009.
+\bibitem{network} D.~Bertsimas and M.~Sim. Robust discrete optimization
+and network flows. \emph{Mathematical Programming}, 98:49--71, 2003.
+\bibitem{price} D.~Bertsimas and M.~Sim. The price of robustness.
+\emph{Operations Research}, 52(1):35--53, 2004.
+\bibitem{stoch} J.~R. Birge and F.~Louveaux.
+\emph{Introduction to Stochastic Programming}. 2nd edition, Springer, 2011.
+\bibitem{spo} A.~N. Elmachtoub and P.~Grigas. Smart Predict, then Optimize.
+\emph{Management Science}, 68(1):9--26, 2022.
+\bibitem{dfl} B.~Wilder, B.~Dilkina, and M.~Tambe. Melding the
+data-decisions pipeline: Decision-focused learning for combinatorial optimization.
+\emph{Proceedings of the AAAI Conference on Artificial Intelligence},
+33(1):1658--1665, 2019.
+\end{thebibliography}
+\end{document}

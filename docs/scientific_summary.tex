@@ -1,0 +1,52 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath}
+\usepackage[margin=26mm]{geometry}
+\pagestyle{empty}
+\begin{document}
+\begin{center}
+{\Large\bfseries Multi-period resource allocation under demand uncertainty}\\[5pt]
+Joseph (Joseph9464) \enspace|\enspace Master 2 ACSYON, University of Limoges
+\end{center}
+
+\paragraph{Problem.}
+Each request may use several resources and each resource may serve several
+requests. The planner balances service value, shortage, allocated-flow costs
+and changing allocations across periods. The operational variant constrains
+isolation, bandwidth, purchased capacity and service surviving a single
+failure domain. The work is an independent academic project with synthetic data.
+
+\paragraph{Methods.}
+Deterministic models use Pyomo and HiGHS. For fixed reservations, worst-case
+shortage over a demand box occurs at its upper corner. A budgeted model
+chooses routing fractions and uses linear programming duality to protect
+aggregate resource loads. A two-stage stochastic model shares a reservation
+across all training scenarios. Rolling horizon repeatedly solves a
+short plan after observing current demand. Greedy and local search supply
+lower-complexity baselines.
+
+\paragraph{Validation.}
+Hand-computed instances test objectives and failure modes. An independently
+implemented verifier checks flow feasibility. The benchmark pairs seven
+methods on ten held-out trajectories for each of three synthetic
+infrastructures, then evaluates an all-upper stress case separately.
+Every method completed all paired trajectories. Rolling horizon achieved
+mean realized net value 470.12 with access to current demand. Among fixed
+plans, the stochastic policy led at 441.09, versus 428.95 for box
+reservations under the same evaluation score. At budget $\Gamma=2$,
+2.22\% of raw capacity rows were exceeded on full-box draws. Implemented
+dispatches were audited after overload clipping.
+
+\paragraph{Forecasting.}
+Five forecasters were evaluated with sequential training, calibration and
+test blocks. Linear regression led in mean MAE (0.843) and mean allocation
+value with calibrated boxes (4049.49). On one seed, gradient boosting had
+a higher MAE and better allocation value than linear regression.
+
+\paragraph{Limits.}
+The sample is small and synthetic. Policies have different information
+and recourse. Calibration coverage is empirical and the failure model
+does not reroute. The results support methodology and comparisons within
+the stated protocol.
+
+\end{document}

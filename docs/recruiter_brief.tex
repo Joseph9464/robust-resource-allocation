@@ -1,0 +1,66 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,graphicx}
+\usepackage[margin=25mm]{geometry}
+\IfFileExists{results/benchmark/figures/05_objective.pdf}
+  {\def\benchmarkdir{results/benchmark/}}{\def\benchmarkdir{../results/benchmark/}}
+\title{Research portfolio brief\\Robust resource allocation under uncertain demand}
+\author{Joseph (Joseph9464)\\Master 2 Mathematics and Applications, ACSYON\\University of Limoges}
+\date{November 2026}
+\begin{document}
+\maketitle
+\section*{The problem}
+Allocate scarce resources to changing demands while preserving service and
+controlling reconfiguration costs. Each request may use several compatible
+resources. Each resource can serve several requests. This independent
+project studies the trade-offs on synthetic data.
+
+\section*{What I built}
+\begin{itemize}
+\item Mathematical models for nominal, interval-robust, budgeted robust and
+stochastic allocation, plus rolling-horizon planning.
+\item Pyomo and HiGHS solve interfaces exposing termination, incumbents,
+bounds and relative gap, with greedy and local-search comparisons.
+\item An operational model for isolation, bandwidth, elastic capacity and
+the service that survives loss of a failure domain.
+\item An independent flow validator, reproducible benchmark scripts, and a
+chronological forecasting experiment with testable information boundaries.
+\end{itemize}
+
+\section*{A result I can explain}
+For seed 42, the joint deterministic plan earns 436.85 after changes in
+allocation, compared with 411.29 for independently optimized periods
+evaluated at the same rate. It accepts lower service net of ordinary
+operating costs before switching, and saves enough on switching to
+improve overall value.
+
+\section*{Technical stack}
+Python, NumPy, Pyomo, HiGHS, scikit-learn, Pandas, Matplotlib, Pytest,
+Ruff, Git, and GitHub Actions configuration.
+
+\clearpage
+\section*{Evaluation evidence}
+Seven methods completed the same 30 held-out trajectories on three
+synthetic infrastructures. Rolling horizon achieved the highest
+mean net value and can see current demand before deciding. Stochastic
+reservations led the fixed policies in these runs.
+\begin{center}
+\includegraphics[width=.9\linewidth]{\benchmarkdir figures/05_objective.pdf}
+\end{center}
+
+\section*{Prediction and decisions}
+Linear regression led in average MAE and allocation value. On seed 42
+with calibrated intervals, gradient boosting earned 3569.26 versus
+3566.68 for linear regression, although its forecast error was larger.
+The result illustrates why both metrics matter when a model informs a
+constrained allocation decision.
+
+\section*{Industrial follow-through}
+I would start by measuring when observations arrive, which assignments
+are reversible, and which service constraints must survive failures.
+Historical workloads could then calibrate the uncertainty budget and
+measure when a fast heuristic is preferable to a full optimization.
+The present results come from synthetic workloads and a single-domain
+failure model without emergency rerouting.
+
+\end{document}
