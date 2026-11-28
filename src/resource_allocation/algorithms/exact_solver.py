@@ -12,6 +12,7 @@ from pyomo.contrib.appsi.solvers import Highs
 from ..instance import Instance
 from ..models.deterministic import build_single_period
 from ..models.multi_period import build_multi_period
+from ..models.robust_box import build_robust_box
 
 
 @dataclass(frozen=True, eq=False)
@@ -188,3 +189,21 @@ def absolute_integrality_gap(
     if difference < -atol:
         raise ValueError("relaxation objective is below the integer optimum")
     return max(0.0, difference)
+
+
+def solve_robust_box(
+    instance: Instance,
+    *,
+    switching_cost: float,
+    require_full_service: bool = False,
+    time_limit: float | None = None,
+) -> SolveResult:
+    """Return reservations and worst-case shortages for the box model."""
+    model = build_robust_box(
+        instance,
+        switching_cost=switching_cost,
+        require_full_service=require_full_service,
+    )
+    result, elapsed = _run_highs(model, time_limit)
+    blocks = tuple(model.period[t] for t in model.periods)
+    return _extract_result(result, elapsed, instance.compatible.shape, blocks)

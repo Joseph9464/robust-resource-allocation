@@ -23,6 +23,7 @@ def main() -> None:
             "inspect",
             "deterministic",
             "multi_period",
+            "robust_box",
             "greedy",
             "linear_relaxation",
         ),
@@ -83,6 +84,7 @@ def main() -> None:
         from resource_allocation.algorithms.exact_solver import (
             evaluate_independent_plan,
             solve_multi_period,
+            solve_robust_box,
             solve_single_period,
         )
 
@@ -100,10 +102,21 @@ def main() -> None:
                 )
                 solution_context = {"period": args.period}
             else:
-                result = solve_multi_period(
+                solve = (
+                    solve_robust_box
+                    if args.model == "robust_box"
+                    else solve_multi_period
+                )
+                result = solve(
                     instance, switching_cost=args.switching_cost, **solve_options
                 )
                 solution_context = {"switching_cost_rate": args.switching_cost}
+                if args.model == "robust_box":
+                    solution_context["allocation_kind"] = "reserved_capacity"
+                    solution_context["shortage_kind"] = "worst_case"
+                    solution_context["upper_demand_per_period"] = (
+                        (instance.demand + instance.deviation).sum(axis=0).tolist()
+                    )
                 if args.compare_independent:
                     payload["independent_plan"] = asdict(
                         evaluate_independent_plan(

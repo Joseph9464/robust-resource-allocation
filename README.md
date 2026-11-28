@@ -98,6 +98,21 @@ any feasible relaxed flow admits a binary activation completion. The
 difference of 8.98 between the greedy and exact objectives measures the
 heuristic loss on this instance.
 
+## Box-robust planning
+
+Run `python main.py --model robust_box --instance small --seed 42 --uncertainty 0.2`.
+The model reserves capacity across all periods and allows dispatch within
+those reservations after each demand is observed. The output reports
+reserved capacity and worst-case shortages. Use `--require-full-service`
+to enforce zero shortage throughout the box.
+
+On the small example at switching rate 1, HiGHS reported optimal termination
+and a zero relative gap. Under the same box criterion, the robust plan scored
+336.68 and the nominal plan scored 333.55. Both had a worst-case total
+shortage of 152.92 units. The objective accounts for nominal service value,
+reservation and switching costs, and the distribution of penalties across
+requests. These single-instance numbers describe the modeled box.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -108,13 +123,13 @@ heuristic loss on this instance.
 - `src/resource_allocation/models/multi_period.py` links period models through flow changes.
 - `src/resource_allocation/algorithms/exact_solver.py` runs HiGHS and extracts results.
 - `src/resource_allocation/algorithms/greedy.py` builds a feasible allocation without a solver.
-- [Mathematical formulation](docs/mathematical_formulation.md) defines the
+- `src/resource_allocation/models/robust_box.py` builds the box counterpart and dispatches reserved capacity.\n- [Mathematical formulation](docs/mathematical_formulation.md) defines the
   nominal objective, units and tight bounds.
 - [Development roadmap](ROADMAP.md) lists the planned methods and validation gates.
 
 ## Current scope
 
-Phases 1–4 validate the generator, deterministic models, greedy baseline and LP relaxation. Data are entirely synthetic.
+Phases 1–5 validate the generator, deterministic models, greedy baseline, LP relaxation and box robustness. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -135,3 +150,6 @@ single-period optima after charging switches.
 For phase 4, derive the marginal value of an edge, explain why the greedy
 ordering can miss the optimum, and distinguish the integrality gap from the
 solver's MIP gap and the heuristic's objective loss.
+\nFor phase 5, prove why the upper corner is sufficient, distinguish reservation
+from dispatch, and explain why the robust score uses nominal revenue and
+worst-case shortage penalties.

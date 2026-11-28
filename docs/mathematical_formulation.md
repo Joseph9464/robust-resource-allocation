@@ -136,3 +136,49 @@ The absolute integrality gap is the LP optimum minus the MILP optimum for
 the same data and objective. Both optima must be certified to report that
 gap using the two objective values. The comparison allows for floating-point
 rounding. A merely feasible LP incumbent is not used as an upper bound.
+
+## Box uncertainty with fixed reservations
+
+Let nominal demand be $d_{jt}$ and its deviation be $\Delta_{jt}\ge0$.
+Demand lies in the product of intervals with lower endpoints
+$\max(0,d_{jt}-\Delta_{jt})$ and upper endpoints
+$\bar d_{jt}=d_{jt}+\Delta_{jt}$. The upper corner is admissible, so simultaneous
+peaks must be considered. Capacities and compatibility are deterministic.
+
+Reserve $y_{ijt}\ge0$ before observing demand and write
+$q_{jt}=\sum_i y_{ijt}$ for the total reservation. Realized service may use
+any amount up to the reservation after observing the current demand
+$\xi_{jt}$. For example, dispatch on each reserved link in proportion to its
+reservation, scaling by $\min(q_{jt},\xi_{jt})/q_{jt}$ for $q_{jt}>0$ and
+dispatching zero otherwise. Since link-level dispatch never exceeds the
+reservation, the same capacity and compatibility constraints apply.
+
+The smallest possible realized shortage is $(\xi_{jt}-q_{jt})_+$.
+Thus a nonnegative shortage cap $u_{jt}$ is valid for every realization
+if and only if $q_{jt}+u_{jt}\ge\bar d_{jt}$. This follows from
+monotonicity in $\xi_{jt}$ and attainment at the upper corner.
+The model restricts reservations to $q_{jt}\le\bar d_{jt}$ and reports the
+tight cap through $q_{jt}+u_{jt}=\bar d_{jt}$. The reservation limit is a
+modeling convention. Removing that limit could permit excess reservations
+to smooth changes and reduce switching costs. Full robust service fixes
+$u_{jt}=0$ throughout.
+
+Introduce $s_{jt}\in[0,d_{jt}]$ with $s_{jt}\le q_{jt}$ and maximize
+
+$$
+\sum_{j,t}(v_js_{jt}-p_j u_{jt})
+-\sum_{i,j,t}c_{ij}y_{ijt}-\kappa\sum_{i,j,t>0}z_{ijt}.
+$$
+
+Since $v_j\ge0$, nominal credited service can be taken as
+$s_{jt}=\min(d_{jt},q_{jt})$. The objective combines nominal service revenue
+with worst-case shortage penalties, reservation costs and changes in
+reservations. It is the exact counterpart for this service and risk
+criterion. Realized dispatch has no separate switching fee. When all
+deviations vanish, the nominal model is recovered.
+
+This protection can be conservative when demands are unlikely to peak
+simultaneously or when capacity could be reassigned adaptively across
+requests. Box intervals include no probabilities. The coincidence of
+all peaks follows from the uncertainty set, independent of how the
+synthetic nominal data were generated.
