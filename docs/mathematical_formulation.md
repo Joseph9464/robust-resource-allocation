@@ -182,3 +182,57 @@ simultaneously or when capacity could be reassigned adaptively across
 requests. Box intervals include no probabilities. The coincidence of
 all peaks follows from the uncertainty set, independent of how the
 synthetic nominal data were generated.
+
+## Budgeted uncertainty with fixed routing fractions
+
+For each period, let $\xi_{jt}=d_{jt}+\Delta_{jt}e_{jt}$, where
+$|e_{jt}|\le1$, $\sum_j|e_{jt}|\le\Gamma$ and $\xi_{jt}\ge0$.
+The same budget applies separately to each period. A routing policy fixes
+fractions $r_{ijt}\ge0$ before demand is revealed. It routes
+$r_{ijt}\xi_{jt}$ after observing request $j$ in period $t$. Only compatible
+links have fractions and $\sum_i r_{ijt}\le1$. Full service sets that sum
+to one for requests that can be positive. Planned nominal flow is
+$y_{ijt}=d_{jt}r_{ijt}$.
+
+For resource $i$, capacity is a coupled uncertain row. Its worst-case
+load is $\sum_j d_{jt}r_{ijt}+H_\Gamma(a)$, with
+$a_j=\Delta_{jt}r_{ijt}$ and
+
+$$
+H_\Gamma(a)=
+\max_{0\le e_j\le1,\ \sum_j e_j\le\Gamma}\ \sum_j a_j e_j
+=\min_{\lambda,\mu\ge0}
+\left\{\Gamma\lambda+\sum_j\mu_j:\lambda+\mu_j\ge a_j\quad\forall j\right\}.
+$$
+
+All coefficients are nonnegative, so adverse realizations can be chosen
+nonnegative. The inner LP is feasible and bounded, which gives equality
+by strong duality. A capacity constraint can therefore use dual variables
+$\lambda_{it},\mu_{ijt}$ and impose
+$\sum_j d_{jt}r_{ijt}+\Gamma\lambda_{it}+\sum_j\mu_{ijt}\le C_{it}$.
+Each row must individually hold for every realization. Different rows can
+have different worst-case realizations. For fractional $\Gamma$, the
+support function adds the largest $\lfloor\Gamma\rfloor$ coefficients and
+the fractional part of the next one, if present.
+
+The shortage fraction is $\alpha_{jt}=1-\sum_i r_{ijt}$. The worst-case
+weighted shortage in period $t$ is $\sum_j p_j d_{jt}\alpha_{jt}$
+plus $H_\Gamma(a)$ with $a_j=p_j\Delta_{jt}\alpha_{jt}$. An independent
+dual block for this support function enters the objective as a penalty.
+The timewise uncertainty sets form a Cartesian product, so these period
+penalties sum to the horizon worst case. Revenue, flow cost and switching
+cost use nominal flows. The guarantee covers the specified routing
+policy and capacities. Adaptive changes to the fractions and scenario
+costs on actual dispatch would require a different formulation.
+
+At $\Gamma=0$ the nominal model is recovered. At $\Gamma=|J|$ the policy
+is protected against the entire demand box. This endpoint uses fixed
+routing fractions and nominal flow costs. The phase 5 box model uses
+fixed absolute reservations and charges for those reservations, so the
+two objectives and feasible policy classes can differ.
+
+For the small analytical case with one resource, two nominal demands of 5,
+two deviations of 2 and capacity 12, full service requires
+$10+2\Gamma\le12$. The test suite checks the threshold and fractional
+budgets. The underlying budget dualization follows Bertsimas and Sim,
+*The Price of Robustness* (Operations Research, 2004).

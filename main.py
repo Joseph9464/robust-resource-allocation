@@ -24,6 +24,7 @@ def main() -> None:
             "deterministic",
             "multi_period",
             "robust_box",
+            "robust_budgeted",
             "greedy",
             "linear_relaxation",
         ),
@@ -36,7 +37,10 @@ def main() -> None:
     parser.add_argument("--require-full-service", action="store_true")
     parser.add_argument("--switching-cost", type=float, default=1.0)
     parser.add_argument("--compare-independent", action="store_true")
+    parser.add_argument("--gamma", type=float, help="Per-period uncertainty budget")
     args = parser.parse_args()
+    if args.model == "robust_budgeted" and args.gamma is None:
+        parser.error("--model robust_budgeted requires --gamma")
     if args.compare_independent and args.model != "multi_period":
         parser.error("--compare-independent requires --model multi_period")
     if args.model == "greedy" and args.require_full_service:
@@ -85,6 +89,7 @@ def main() -> None:
             evaluate_independent_plan,
             solve_multi_period,
             solve_robust_box,
+            solve_robust_budgeted,
             solve_single_period,
         )
 
@@ -101,6 +106,23 @@ def main() -> None:
                     **solve_options,
                 )
                 solution_context = {"period": args.period}
+            elif args.model == "robust_budgeted":
+                robust = solve_robust_budgeted(
+                    instance,
+                    gamma=args.gamma,
+                    switching_cost=args.switching_cost,
+                    **solve_options,
+                )
+                result = robust.solution
+                solution_context = {
+                    "gamma": args.gamma,
+                    "switching_cost_rate": args.switching_cost,
+                    "allocation_kind": "nominal_flow",
+                    "shortage_kind": "nominal",
+                    "routing": robust.routing.tolist()
+                    if robust.routing is not None
+                    else None,
+                }
             else:
                 solve = (
                     solve_robust_box

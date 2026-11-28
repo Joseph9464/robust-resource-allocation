@@ -113,6 +113,29 @@ shortage of 152.92 units. The objective accounts for nominal service value,
 reservation and switching costs, and the distribution of penalties across
 requests. These single-instance numbers describe the modeled box.
 
+## Budgeted robust routing
+
+Run `python main.py --model robust_budgeted --instance small --seed 42 --gamma 2`.
+Gamma is a per-period budget in `[0, number of requests]` and can be fractional.
+The output includes fixed routing fractions, nominal flows and nominal shortages.
+The capacity guarantee and objective's worst-case shortage penalty apply to
+all demands in the budgeted set.
+
+With the same small instance and a switching rate of 1, HiGHS reported optimal
+termination at each budget:
+
+| Gamma | Optimized budget-dependent score |
+| ---: | ---: |
+| 0 | 436.85 |
+| 2 | 310.20 |
+| 5 | 275.00 |
+| 10 | 272.16 |
+
+These scores include penalties evaluated at different uncertainty budgets.
+Their differences do not isolate the loss in nominal performance. Gamma 10
+protects the routing policy across the entire box. The earlier box model
+uses a different policy and cost basis based on absolute reservations.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -123,13 +146,14 @@ requests. These single-instance numbers describe the modeled box.
 - `src/resource_allocation/models/multi_period.py` links period models through flow changes.
 - `src/resource_allocation/algorithms/exact_solver.py` runs HiGHS and extracts results.
 - `src/resource_allocation/algorithms/greedy.py` builds a feasible allocation without a solver.
-- `src/resource_allocation/models/robust_box.py` builds the box counterpart and dispatches reserved capacity.\n- [Mathematical formulation](docs/mathematical_formulation.md) defines the
+- `src/resource_allocation/models/robust_box.py` builds the box counterpart and dispatches reserved capacity.\n- `src/resource_allocation/models/robust_budgeted.py` dualizes coupled load and shortage constraints.
+- [Mathematical formulation](docs/mathematical_formulation.md) defines the
   nominal objective, units and tight bounds.
 - [Development roadmap](ROADMAP.md) lists the planned methods and validation gates.
 
 ## Current scope
 
-Phases 1–5 validate the generator, deterministic models, greedy baseline, LP relaxation and box robustness. Data are entirely synthetic.
+Phases 1–6 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness and budgeted routing. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -153,3 +177,6 @@ solver's MIP gap and the heuristic's objective loss.
 \nFor phase 5, prove why the upper corner is sufficient, distinguish reservation
 from dispatch, and explain why the robust score uses nominal revenue and
 worst-case shortage penalties.
+
+For phase 6, derive the support-function dual, interpret a fractional Gamma,
+and explain how a fixed routing fraction generates adaptive dispatch.

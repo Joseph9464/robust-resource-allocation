@@ -13,6 +13,7 @@ from ..instance import Instance
 from ..models.deterministic import build_single_period
 from ..models.multi_period import build_multi_period
 from ..models.robust_box import build_robust_box
+from ..models.robust_budgeted import build_robust_budgeted
 
 
 @dataclass(frozen=True, eq=False)
@@ -207,3 +208,37 @@ def solve_robust_box(
     result, elapsed = _run_highs(model, time_limit)
     blocks = tuple(model.period[t] for t in model.periods)
     return _extract_result(result, elapsed, instance.compatible.shape, blocks)
+
+
+@dataclass(frozen=True, eq=False)
+class BudgetedResult:
+    """Nominal flow and shortage, plus the policy for realized demand."""
+
+    solution: SolveResult
+    routing: NDArray[np.float64] | None
+
+
+def solve_robust_budgeted(
+    instance: Instance,
+    *,
+    gamma: float,
+    switching_cost: float,
+    require_full_service: bool = False,
+    time_limit: float | None = None,
+) -> BudgetedResult:
+    """Solve the budgeted robust routing model."""
+    model = build_robust_budgeted(
+        instance,
+        gamma=gamma,
+        switching_cost=switching_cost,
+        require_full_service=require_full_service,
+    )
+    result, elapsed = _run_highs(model, time_limit)
+    blocks = tuple(model.period[t] for t in model.periods)
+    solution = _extract_result(result, elapsed, instance.compatible.shape, blocks)
+    routing = None
+    if solution.allocation is not None:
+        routing = np.zeros_like(solution.allocation)
+        for edge in model.routing_edges:
+            routing[edge] = pyo.value(model.routing[edge])
+    return BudgetedResult(solution, routing)
