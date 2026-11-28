@@ -74,6 +74,30 @@ individual solves. The joint solve had a zero relative gap. This is a single
 synthetic example. It illustrates how accepting lower operating value can
 reduce switching charges enough to raise net value.
 
+## Greedy baseline and linear relaxation
+
+```bash
+python main.py --model greedy --instance small --seed 42 --period 0
+python main.py --model linear_relaxation --instance small --seed 42 --period 0
+```
+
+The greedy baseline allows shortages and prioritizes requests before ranking
+compatible links by marginal net value. The linear relaxation provides an
+upper bound when HiGHS proves the LP optimum. The Python solver API also
+supports the relaxation on the joint horizon with `relax_integrality=True`.
+
+| Method | Status | Net value |
+| --- | --- | ---: |
+| Greedy | Feasible | 165.44 |
+| Deterministic MILP | Optimal | 174.42 |
+| Linear relaxation | Optimal | 174.42 |
+
+Results are for the commands above and the deterministic solve on the same
+period. The absolute integrality gap is zero for these formulations because
+any feasible relaxed flow admits a binary activation completion. The
+difference of 8.98 between the greedy and exact objectives measures the
+heuristic loss on this instance.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -83,13 +107,14 @@ reduce switching charges enough to raise net value.
 - `src/resource_allocation/models/deterministic.py` builds the single-period model.
 - `src/resource_allocation/models/multi_period.py` links period models through flow changes.
 - `src/resource_allocation/algorithms/exact_solver.py` runs HiGHS and extracts results.
+- `src/resource_allocation/algorithms/greedy.py` builds a feasible allocation without a solver.
 - [Mathematical formulation](docs/mathematical_formulation.md) defines the
   nominal objective, units and tight bounds.
 - [Development roadmap](ROADMAP.md) lists the planned methods and validation gates.
 
 ## Current scope
 
-Phases 1–3 validate the generator and deterministic models. Data are entirely synthetic.
+Phases 1–4 validate the generator, deterministic models, greedy baseline and LP relaxation. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -106,3 +131,7 @@ distinguish an incumbent from an upper bound in a maximization problem.
 For phase 3, derive the two linear inequalities for absolute changes and
 explain why the three-period joint optimum can differ from the sum of
 single-period optima after charging switches.
+
+For phase 4, derive the marginal value of an edge, explain why the greedy
+ordering can miss the optimum, and distinguish the integrality gap from the
+solver's MIP gap and the heuristic's objective loss.

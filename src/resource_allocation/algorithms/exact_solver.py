@@ -33,14 +33,22 @@ def solve_single_period(
     *,
     require_full_service: bool = False,
     time_limit: float | None = None,
+    relax_integrality: bool = False,
 ) -> SolveResult:
     """Solve one period with HiGHS and preserve its termination condition."""
     model = build_single_period(
         instance, period, require_full_service=require_full_service
     )
+    if relax_integrality:
+        pyo.TransformationFactory("core.relax_integer_vars").apply_to(model)
     result, elapsed = _run_highs(model, time_limit)
     return _extract_result(
-        result, elapsed, instance.compatible.shape, (model,), single=True
+        result,
+        elapsed,
+        instance.compatible.shape,
+        (model,),
+        single=True,
+        relaxation=relax_integrality,
     )
 
 
@@ -56,11 +64,15 @@ def _run_highs(model, time_limit):
     return result, perf_counter() - started
 
 
-def _extract_result(result, elapsed, shape, blocks, *, single=False) -> SolveResult:
+def _extract_result(
+    result, elapsed, shape, blocks, *, single=False, relaxation=False
+) -> SolveResult:
     objective = result.best_feasible_objective
     bound = result.best_objective_bound
     if bound is not None and not isfinite(bound):
         bound = None
+    if relaxation:
+        bound = objective if result.termination_condition.name == "optimal" else None
     allocation = shortage = gap = None
     if objective is not None:
         result.solution_loader.load_vars()
@@ -72,7 +84,7 @@ def _extract_result(result, elapsed, shape, blocks, *, single=False) -> SolveRes
             shortage[:, t] = [pyo.value(block.shortage[j]) for j in block.requests]
         if single:
             allocation, shortage = allocation[:, :, 0], shortage[:, 0]
-        if bound is not None:
+        if bound is not None and not relaxation:
             difference = max(0.0, bound - objective)
             gap = (
                 difference / abs(objective)
@@ -97,6 +109,7 @@ def solve_multi_period(
     switching_cost: float,
     require_full_service: bool = False,
     time_limit: float | None = None,
+    relax_integrality: bool = False,
 ) -> SolveResult:
     """Solve the joint horizon. Allocation axes are (resource, request, period)."""
     model = build_multi_period(
@@ -104,9 +117,13 @@ def solve_multi_period(
         switching_cost=switching_cost,
         require_full_service=require_full_service,
     )
+    if relax_integrality:
+        pyo.TransformationFactory("core.relax_integer_vars").apply_to(model)
     result, elapsed = _run_highs(model, time_limit)
     blocks = tuple(model.period[t] for t in model.periods)
-    return _extract_result(result, elapsed, instance.compatible.shape, blocks)
+    return _extract_result(
+        result, elapsed, instance.compatible.shape, blocks, relaxation=relax_integrality
+    )
 
 
 @dataclass(frozen=True)
@@ -154,3 +171,20 @@ def evaluate_independent_plan(
         operating_value - switching_cost * variation,
         elapsed,
     )
+
+
+def absolute_integrality_gap(
+    integer: SolveResult, relaxation: SolveResult, *, atol: float = 1e-7
+) -> float | None:
+    """Return LP optimum minus integer optimum for the same maximization model."""
+    if (
+        integer.status != "optimal"
+        or relaxation.status != "optimal"
+        or integer.objective is None
+        or relaxation.objective is None
+    ):
+        return None
+    difference = relaxation.objective - integer.objective
+    if difference < -atol:
+        raise ValueError("relaxation objective is below the integer optimum")
+    return max(0.0, difference)

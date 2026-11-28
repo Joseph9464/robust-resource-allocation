@@ -106,3 +106,33 @@ In the two-period test, the cheap resource becomes unavailable in period 1.
 The independent plan has operating value 18 and pays for 2 units of change.
 At rate 3 its net value is 12. The optimal joint plan uses the other resource
 in both periods, earning net value 16 with no change.
+
+## Greedy baseline and LP relaxation
+
+For a single period with shortages allowed, start with full shortage and zero
+allocation. On a compatible link, the gain from serving an extra unit is
+$v_j+p_j-c_{ij}$. Sort links with positive gain by decreasing request priority,
+then decreasing gain, then increasing resource and request indices for
+reproducibility. Assign the smaller of residual resource capacity and
+residual request demand on each visited link. Both residuals remain
+nonnegative, and the leftover request demand gives the shortage that satisfies
+the balance equation. The order need not maximize total value since an
+early assignment can consume capacity needed by a more valuable later link.
+
+With $E$ compatible links of positive marginal gain, dense input scanning
+takes $O(|I||J|)$ time and sorting takes $O(E\log E)$ time. Filling the links
+takes $O(E)$ time. The dense allocation and gain arrays use
+$O(|I||J|)$ memory.
+
+The LP replaces each $x_{ij}\in\{0,1\}$ with $0\le x_{ij}\le 1$.
+For maximization its proved optimum is an upper bound on the integer
+optimum. In both current nominal models the bound is exact because setting
+$x=1$ on positive-flow links and $x=0$ elsewhere preserves every relaxed
+allocation and its objective, including flow-based switching charges.
+This argument depends on activations appearing only in the link constraints.
+Discrete constraints or costs on the activations could yield a positive gap.
+
+The absolute integrality gap is the LP optimum minus the MILP optimum for
+the same data and objective. Both optima must be certified to report that
+gap using the two objective values. The comparison allows for floating-point
+rounding. A merely feasible LP incumbent is not used as an upper bound.

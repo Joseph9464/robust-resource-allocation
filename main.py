@@ -19,7 +19,13 @@ def main() -> None:
     parser.add_argument("--uncertainty", type=float, default=0.2)
     parser.add_argument(
         "--model",
-        choices=("inspect", "deterministic", "multi_period"),
+        choices=(
+            "inspect",
+            "deterministic",
+            "multi_period",
+            "greedy",
+            "linear_relaxation",
+        ),
         default="inspect",
     )
     parser.add_argument(
@@ -32,6 +38,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.compare_independent and args.model != "multi_period":
         parser.error("--compare-independent requires --model multi_period")
+    if args.model == "greedy" and args.require_full_service:
+        parser.error("greedy allows shortages")
     sizes = {
         "small": (5, 10, 3),
         "medium": (20, 50, 7),
@@ -56,7 +64,22 @@ def main() -> None:
         "capacity_per_period": instance.capacity.sum(axis=0).tolist(),
         "demand_per_period": instance.demand.sum(axis=0).tolist(),
     }
-    if args.model != "inspect":
+    if args.model == "greedy":
+        from resource_allocation.algorithms.greedy import solve_greedy
+
+        try:
+            greedy = solve_greedy(instance, args.period)
+        except ValueError as error:
+            parser.error(str(error))
+        payload["solution"] = {
+            "period": args.period,
+            "status": "feasible",
+            "objective": greedy.objective,
+            "solve_seconds": greedy.solve_seconds,
+            "allocation": greedy.allocation.tolist(),
+            "shortage": greedy.shortage.tolist(),
+        }
+    elif args.model != "inspect":
         from resource_allocation.algorithms.exact_solver import (
             evaluate_independent_plan,
             solve_multi_period,
@@ -68,8 +91,13 @@ def main() -> None:
             "time_limit": args.time_limit,
         }
         try:
-            if args.model == "deterministic":
-                result = solve_single_period(instance, args.period, **solve_options)
+            if args.model in ("deterministic", "linear_relaxation"):
+                result = solve_single_period(
+                    instance,
+                    args.period,
+                    relax_integrality=args.model == "linear_relaxation",
+                    **solve_options,
+                )
                 solution_context = {"period": args.period}
             else:
                 result = solve_multi_period(
