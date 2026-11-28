@@ -280,3 +280,45 @@ The implementation scores only realized service, cost, shortage and changes
 on applied decisions. A missing incumbent stops implementation and returns
 the completed prefix. With mandatory service, an infeasible forecast
 can stop a solve even if its current period alone would have been feasible.
+
+## Operational constraints
+
+The deterministic operational variant adds four constraints. Let $e_{it}$
+be elastic capacity acquired at unit cost $g_{it}$, bounded by
+$0\le e_{it}\le\bar e_{it}$. Base capacity becomes
+$\sum_j y_{ijt}\le C_{it}+e_{it}$. Link activation bounds use
+$\min(C_{it}+\bar e_{it},d_{jt})$ and the objective subtracts
+$\sum_{i,t}g_{it}e_{it}$. Purchases apply to the selected period and do
+not carry over. They increase quantity capacity while bandwidth remains
+bounded separately.
+
+For every isolated pair $(j,k)$, impose $x_{ijt}+x_{ikt}\le1$ for each
+resource and period. A positive flow implies activation, so the pair
+cannot share a resource. If $b_j$ is bandwidth per unit of request $j$
+and $B_{it}$ is resource bandwidth, impose
+$\sum_j b_jy_{ijt}\le B_{it}$.
+
+Let $g(i)$ identify the failure domain of resource $i$, and
+$\rho_j\in[0,1]$ be the fraction of nominal demand that must remain
+served. For every single failed domain $f$, impose
+$\sum_{i:g(i)\ne f} y_{ijt}\ge \rho_j d_{jt}$. This is a surviving-flow
+guarantee with no rerouting. Two resources in the same domain can both
+be lost together. A positive survival fraction with positive demand
+requires service on distinct domains. Large survival fractions can be
+infeasible because nominal flow never exceeds demand.
+
+The independent checker recomputes demand balance, compatibility,
+capacities, purchased capacity bounds, bandwidth, isolation of positive
+flows and surviving service directly from the returned arrays.
+
+## Local search
+
+Start with the greedy allocation in every period. At each iteration,
+enumerate quantity moves within one period: add on a compatible edge,
+remove an edge's flow, swap flow between requests on one resource, or
+reassign a request's flow across compatible resources. Each move transfers
+the maximum amount allowed by the relevant residual quantities. Select the
+best strictly improving feasible candidate under the joint objective,
+including switching charges. Stop after the configured number of accepted
+moves or when this neighborhood has no improving candidate. This nominal
+search allows shortage and does not enforce the operational extension.

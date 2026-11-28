@@ -12,6 +12,7 @@ from pyomo.contrib.appsi.solvers import Highs
 from ..instance import Instance
 from ..models.deterministic import build_single_period
 from ..models.multi_period import build_multi_period
+from ..models.operational import OperationalLimits, build_operational
 from ..models.robust_box import build_robust_box
 from ..models.robust_budgeted import build_robust_budgeted
 from ..models.stochastic import DemandScenarios, build_stochastic
@@ -297,3 +298,32 @@ def solve_stochastic(
     return StochasticResult(
         replace(solution, shortage=expected_shortage), dispatch, shortages
     )
+
+
+def solve_operational(
+    instance: Instance,
+    limits: OperationalLimits,
+    *,
+    switching_cost: float,
+    require_full_service: bool = False,
+    time_limit: float | None = None,
+) -> tuple[SolveResult, NDArray[np.float64] | None]:
+    """Return a deterministic operational allocation and purchased capacity."""
+    model = build_operational(
+        instance,
+        limits,
+        switching_cost=switching_cost,
+        require_full_service=require_full_service,
+    )
+    result, elapsed = _run_highs(model, time_limit)
+    blocks = tuple(model.period[t] for t in model.periods)
+    solution = _extract_result(result, elapsed, instance.compatible.shape, blocks)
+    extra = None
+    if solution.allocation is not None:
+        extra = np.array(
+            [
+                [pyo.value(model.extra[i, t]) for t in model.periods]
+                for i in model.resources
+            ]
+        )
+    return solution, extra

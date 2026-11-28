@@ -163,6 +163,22 @@ uses the known capacity calendar. On the same single realized trajectory,
 horizons 1, 2 and 3 gave net values 431.47, 431.55 and 431.53, respectively.
 These values come from implemented decisions on one trajectory.
 
+## Operational limits and local search
+
+The deterministic Python API takes an `OperationalLimits` object and returns
+the allocation and purchased capacity through `solve_operational`. See the
+[worked test case](tests/test_operational.py) for the required arrays.
+It recovers the hand-computed objective of 22.50 and buys 0.50 units of
+elastic capacity. The audited plan keeps half of the first request served
+after loss of any individual domain. The same protection is infeasible
+when all resources share a domain.
+
+Run `python main.py --model local_search --instance small --seed 42 --max-moves 5`.
+At switching rate 1, four accepted moves improved the nominal objective
+from 389.73 to 407.33. The exact nominal joint optimum for this example is
+436.85. Local search works on the nominal allocation with shortages allowed.
+The operational variant is solved with the exact solver.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -180,7 +196,7 @@ These values come from implemented decisions on one trajectory.
 
 ## Current scope
 
-Phases 1–7 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning and rolling horizon. Data are entirely synthetic.
+Phases 1–8 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning, rolling horizon, operational limits and local search. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -210,3 +226,6 @@ and explain how a fixed routing fraction generates adaptive dispatch.
 
 For phase 7, explain which decisions are shared across scenarios, when recourse
 observes demand, and how the rolling policy avoids looking ahead at demand.
+
+For phase 8, explain the bandwidth units, distinguish a resource from its
+failure domain, and show how the independent checker rejects conflicting flows.

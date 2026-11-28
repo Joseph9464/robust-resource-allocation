@@ -27,6 +27,7 @@ def main() -> None:
             "robust_budgeted",
             "stochastic",
             "rolling_horizon",
+            "local_search",
             "greedy",
             "linear_relaxation",
         ),
@@ -44,13 +45,14 @@ def main() -> None:
     parser.add_argument("--scenario-count", type=int, default=5)
     parser.add_argument("--scenario-seed", type=int, default=123)
     parser.add_argument("--reservation-cost", type=float, default=0.5)
+    parser.add_argument("--max-moves", type=int, default=5)
     args = parser.parse_args()
     if args.model == "robust_budgeted" and args.gamma is None:
         parser.error("--model robust_budgeted requires --gamma")
     if args.compare_independent and args.model != "multi_period":
         parser.error("--compare-independent requires --model multi_period")
-    if args.model == "greedy" and args.require_full_service:
-        parser.error("greedy allows shortages")
+    if args.model in ("greedy", "local_search") and args.require_full_service:
+        parser.error(f"{args.model} allows shortages")
     sizes = {
         "small": (5, 10, 3),
         "medium": (20, 50, 7),
@@ -89,6 +91,25 @@ def main() -> None:
             "solve_seconds": greedy.solve_seconds,
             "allocation": greedy.allocation.tolist(),
             "shortage": greedy.shortage.tolist(),
+        }
+    elif args.model == "local_search":
+        from resource_allocation.algorithms.local_search import solve_local_search
+
+        try:
+            local = solve_local_search(
+                instance, switching_cost=args.switching_cost, max_moves=args.max_moves
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        payload["solution"] = {
+            "status": "feasible",
+            "switching_cost_rate": args.switching_cost,
+            "objective": local.objective,
+            "initial_objective": local.initial_objective,
+            "accepted_moves": local.accepted_moves,
+            "allocation": local.allocation.tolist(),
+            "shortage": local.shortage.tolist(),
+            "solve_seconds": local.solve_seconds,
         }
     elif args.model == "rolling_horizon":
         from resource_allocation.algorithms.rolling_horizon import solve_rolling_horizon
