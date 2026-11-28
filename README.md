@@ -5,8 +5,9 @@
 [![License MIT](https://img.shields.io/badge/License-MIT-29704C)](LICENSE)
 [![Pyomo and HiGHS](https://img.shields.io/badge/Optimization-Pyomo%20%7C%20HiGHS-136A70)](docs/mathematical_formulation.md)
 
-Independent research portfolio project for the Master 2 in Mathematics
-and Applications, ACSYON track, University of Limoges.
+Independent research portfolio project by **ALLAGBE Obafèmi Joseph**, a
+Master 2 student in Mathematics and Applications in the ACSYON track at the
+University of Limoges.
 
 Several resources may serve the same request, and each resource may serve
 several requests. The project quantifies the trade-offs between service,
