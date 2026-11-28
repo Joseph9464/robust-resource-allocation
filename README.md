@@ -216,6 +216,34 @@ The [figure directory](results/benchmark/figures) includes 12 PNGs and
 10 vector PDFs. The deterministic size ladder reached 20 resources,
 50 requests and 7 periods with optimal status on all three seeds.
 
+## Forecasting and allocation quality
+
+~~~bash
+python -m pip install -e '.[dev,experiments,forecasting]'
+python experiments/run_forecasting.py
+~~~
+
+The [forecasting protocol](docs/experimental_protocol.md#forecasting-and-downstream-allocation)
+uses consecutive training, calibration and test windows. Five forecasters
+supply point predictions and independently calibrated demand boxes to the
+same allocation policy. All 30 runs completed with optimal solver status
+in each of the 630 period solves.
+
+| Forecast | Test MAE | Test RMSE | Empirical interval coverage | Point net value | Box net value |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Naive | 1.320 | 1.667 | 91.1% | 3575.90 | 3938.65 |
+| Seasonal naive | 1.164 | 1.454 | 91.3% | 3635.94 | 3967.47 |
+| Linear regression | 0.843 | 1.034 | 92.9% | 3905.33 | 4049.49 |
+| Random forest | 0.879 | 1.102 | 91.6% | 3844.94 | 4046.18 |
+| Gradient boosting | 0.878 | 1.091 | 90.2% | 3849.80 | 4047.69 |
+
+Values are means across three synthetic seeds. The linear model led on
+mean MAE and mean realized net value. On seed 42 with calibrated boxes,
+gradient boosting earned 3569.26 against 3566.68 for the linear model,
+despite a higher MAE of 0.896 against 0.824. This illustrates how aggregate
+point errors and realized economic decisions can rank forecasts differently.
+The [per-run results](results/forecasting/runs.csv) include both metrics.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -233,7 +261,7 @@ The [figure directory](results/benchmark/figures) includes 12 PNGs and
 
 ## Current scope
 
-Phases 1–9 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning, rolling horizon, operational limits and local search. Data are entirely synthetic.
+Phases 1–10 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning, rolling horizon, operational limits and local search. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -269,3 +297,6 @@ failure domain, and show how the independent checker rejects conflicting flows.
 
 For phase 9, explain paired held-out evaluation, raw versus implemented
 feasibility, and why nominal opportunity cost differs from the robust objective.
+
+For phase 10, explain the chronological split, distinguish empirical coverage
+from a guarantee, and connect asymmetric allocation costs to forecast errors.

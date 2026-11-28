@@ -1,0 +1,9 @@
+{
+  "seeds": [7, 42, 91],
+  "training_periods": 56,
+  "calibration_periods": 21,
+  "test_periods": 21,
+  "interval_coverage": 0.9,
+  "switching_cost": 1.0,
+  "time_limit": 5
+}

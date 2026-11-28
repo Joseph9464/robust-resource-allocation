@@ -207,12 +207,14 @@ def solve_robust_box(
     switching_cost: float,
     require_full_service: bool = False,
     time_limit: float | None = None,
+    initial_allocation: NDArray[np.float64] | None = None,
 ) -> SolveResult:
     """Return reservations and worst-case shortages for the box model."""
     model = build_robust_box(
         instance,
         switching_cost=switching_cost,
         require_full_service=require_full_service,
+        initial_allocation=initial_allocation,
     )
     result, elapsed = _run_highs(model, time_limit)
     blocks = tuple(model.period[t] for t in model.periods)

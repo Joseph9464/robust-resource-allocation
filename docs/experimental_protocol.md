@@ -59,3 +59,35 @@ Figures use the saved trajectory, sensitivity and scaling tables.
 Allocation illustrations use the deterministic plan on the first held-out
 trajectory of the first seed. The cost–service scatter shows the observed
 policies and does not infer a Pareto frontier.
+
+## Forecasting and downstream allocation
+
+For each of the three seeds, generate 98 consecutive synthetic periods.
+Fit on the first 56, calibrate intervals on the following 21, and evaluate
+on the final 21. Models stay frozen after fitting. At each forecast origin
+the input can include earlier calibration and test observations, since
+those observations precede the target at that origin.
+
+The naive baseline repeats the previous observation and seasonal naive
+repeats lag seven. The pooled regression models use lags one, two and
+seven, trailing means over three and seven periods, weekly sine and
+cosine features and request indicators. Models and hyperparameters are
+fixed before the test period. Forecasts are clipped at zero.
+
+For each request, sort the absolute calibration residuals and select rank
+$\lceil (n+1)0.90\rceil$ with one-based indexing. This radius defines an
+interval centered on the point forecast, with a lower endpoint truncated
+at zero. Coverage in the results is empirical marginal coverage across
+request-period entries. A chronological, potentially dependent series
+does not justify an exchangeability-based finite-sample guarantee.
+Marginal intervals also provide no 90% simultaneous coverage guarantee.
+
+Before observing demand, plan one period with either zero radius or the
+calibrated radius as the box deviation. The optimization charges for
+changes from the preceding reservation and credits nominal forecast service.
+After demand is observed, dispatch within the reserved capacity. The shared
+evaluation metric charges for changes in realized flow. This experiment
+compares decision quality under a fixed optimizer and dispatch policy.
+It does not fit a model to an allocation loss. Decision-focused learning,
+where the downstream objective informs model training, remains a research
+direction.

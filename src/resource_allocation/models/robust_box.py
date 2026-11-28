@@ -11,7 +11,11 @@ from .multi_period import build_multi_period
 
 
 def build_robust_box(
-    instance: Instance, *, switching_cost: float, require_full_service: bool = False
+    instance: Instance,
+    *,
+    switching_cost: float,
+    require_full_service: bool = False,
+    initial_allocation: NDArray[np.float64] | None = None,
 ) -> pyo.ConcreteModel:
     """Reserve compatible capacity against simultaneous upper demand bounds."""
     upper = instance.demand + instance.deviation
@@ -19,6 +23,7 @@ def build_robust_box(
         replace(instance, demand=upper),
         switching_cost=switching_cost,
         require_full_service=require_full_service,
+        initial_allocation=initial_allocation,
     )
     if not np.any(instance.deviation):
         return model
