@@ -179,6 +179,43 @@ from 389.73 to 407.33. The exact nominal joint optimum for this example is
 436.85. Local search works on the nominal allocation with shortages allowed.
 The operational variant is solved with the exact solver.
 
+## Reproducible benchmark
+
+~~~bash
+python -m pip install -e '.[dev,experiments]'
+python experiments/run_benchmark.py
+python experiments/run_sensitivity.py
+python experiments/plot_benchmark.py
+~~~
+
+The [protocol](docs/experimental_protocol.md) defines training and test
+splits, cost units, overload handling and the price of robustness.
+The [saved summary](results/benchmark/summary.csv) covers 30 held-out
+trajectories per method. The separate upper corner is in
+[the full table](results/benchmark/trajectories.csv).
+
+| Policy | Mean realized net value | Mean demand served |
+| --- | ---: | ---: |
+| Greedy | 346.44 | 70.52% |
+| Deterministic | 428.50 | 72.03% |
+| Box robust | 428.95 | 70.97% |
+| Budgeted robust | 342.96 | 65.85% |
+| Stochastic | 441.09 | 72.50% |
+| Rolling horizon | 470.12 | 74.88% |
+| Local search | 394.00 | 71.04% |
+
+All methods completed every trajectory. With Gamma 2, the raw budgeted
+policy exceeded capacity on 2.22% of held-out resource-period rows before
+clipping. This evaluation draws from the full box. Rolling horizon
+observes demand before taking each decision. These results describe the
+synthetic protocol, which gives policies different amounts of recourse.
+
+![Distribution of held-out net value](results/benchmark/figures/11_score_distribution.png)
+
+The [figure directory](results/benchmark/figures) includes 12 PNGs and
+10 vector PDFs. The deterministic size ladder reached 20 resources,
+50 requests and 7 periods with optimal status on all three seeds.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -196,7 +233,7 @@ The operational variant is solved with the exact solver.
 
 ## Current scope
 
-Phases 1–8 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning, rolling horizon, operational limits and local search. Data are entirely synthetic.
+Phases 1–9 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning, rolling horizon, operational limits and local search. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -229,3 +266,6 @@ observes demand, and how the rolling policy avoids looking ahead at demand.
 
 For phase 8, explain the bandwidth units, distinguish a resource from its
 failure domain, and show how the independent checker rejects conflicting flows.
+
+For phase 9, explain paired held-out evaluation, raw versus implemented
+feasibility, and why nominal opportunity cost differs from the robust objective.

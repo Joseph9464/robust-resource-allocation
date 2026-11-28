@@ -1,0 +1,10 @@
+{
+  "seeds": [7, 42, 91],
+  "training_draws": 5,
+  "test_draws": 10,
+  "uncertainty": 0.2,
+  "switching_cost": 1.0,
+  "gamma": 2,
+  "horizon": 3,
+  "time_limit": 5
+}
