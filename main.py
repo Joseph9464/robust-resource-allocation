@@ -1,4 +1,4 @@
-"""Inspect synthetic instances from the command line."""
+"""Inspect or solve synthetic allocation instances."""
 
 import argparse
 import json
@@ -16,6 +16,14 @@ def main() -> None:
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--uncertainty", type=float, default=0.2)
+    parser.add_argument(
+        "--model", choices=("inspect", "deterministic"), default="inspect"
+    )
+    parser.add_argument(
+        "--period", type=int, default=0, help="Zero-based period to solve"
+    )
+    parser.add_argument("--time-limit", type=float, help="HiGHS time limit in seconds")
+    parser.add_argument("--require-full-service", action="store_true")
     args = parser.parse_args()
     sizes = {
         "small": (5, 10, 3),
@@ -31,21 +39,43 @@ def main() -> None:
         parser.error(str(error))
 
     instance = generate_instance(config)
-    print(
-        json.dumps(
-            {
-                "instance": args.instance,
-                "seed": config.seed,
-                "uncertainty": config.uncertainty,
-                "resources": config.resources,
-                "requests": config.requests,
-                "periods": config.periods,
-                "capacity_per_period": instance.capacity.sum(axis=0).tolist(),
-                "demand_per_period": instance.demand.sum(axis=0).tolist(),
-            },
-            indent=2,
-        )
-    )
+    payload = {
+        "instance": args.instance,
+        "seed": config.seed,
+        "uncertainty": config.uncertainty,
+        "resources": config.resources,
+        "requests": config.requests,
+        "periods": config.periods,
+        "capacity_per_period": instance.capacity.sum(axis=0).tolist(),
+        "demand_per_period": instance.demand.sum(axis=0).tolist(),
+    }
+    if args.model == "deterministic":
+        from resource_allocation.algorithms.exact_solver import solve_single_period
+
+        try:
+            result = solve_single_period(
+                instance,
+                args.period,
+                require_full_service=args.require_full_service,
+                time_limit=args.time_limit,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        payload["solution"] = {
+            "period": args.period,
+            "status": result.status,
+            "objective": result.objective,
+            "best_bound": result.best_bound,
+            "mip_gap": result.mip_gap,
+            "solve_seconds": result.solve_seconds,
+            "allocation": result.allocation.tolist()
+            if result.allocation is not None
+            else None,
+            "shortage": result.shortage.tolist()
+            if result.shortage is not None
+            else None,
+        }
+    print(json.dumps(payload, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

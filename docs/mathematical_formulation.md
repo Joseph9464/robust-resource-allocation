@@ -3,7 +3,7 @@
 ## Sets and units
 
 Let $I$ be the resources, $J$ the requests and $T$ the planning periods.
-The first solve will use one period. The generator already produces multiple periods.
+The deterministic solver uses one period selected by the caller. The generator already produces multiple periods.
 
 | Symbol | Meaning |
 | --- | --- |
@@ -52,10 +52,20 @@ marginal benefit of serving one more unit on an edge is therefore
 $v_j+p_j-c_{ij}$. Vary $p_j$ relative to $v_j$ in sensitivity analysis to
 distinguish quality-of-service policy from monetary estimates.
 
-## Example to verify in phase 2
+## Verified example
 
 One request needs 5 units. Two compatible resources supply capacities 2 and 4
 at costs 1 and 3 per unit. With per-unit value 4 and shortage penalty 2, allocate
 2 and 3 units respectively. Shortage is zero and net value is
 $4(5)-1(2)-3(3)=9$. The cheaper source saturates first, and both sources have
 positive marginal benefit.
+
+## Solver implementation
+
+Pyomo only creates variables for compatible links with a positive activation
+bound. Links omitted from the model carry zero flow. The full-service flag sets
+every shortage bound to zero. The reported relative gap is
+`max(0, upper_bound - incumbent) / abs(incumbent)` when both values exist and
+the incumbent is nonzero. For a zero incumbent, the gap is zero when the bound
+closes and unavailable otherwise. HiGHS termination and its numerical
+tolerances govern the optimal status.
