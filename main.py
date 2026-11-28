@@ -25,6 +25,8 @@ def main() -> None:
             "multi_period",
             "robust_box",
             "robust_budgeted",
+            "stochastic",
+            "rolling_horizon",
             "greedy",
             "linear_relaxation",
         ),
@@ -38,6 +40,10 @@ def main() -> None:
     parser.add_argument("--switching-cost", type=float, default=1.0)
     parser.add_argument("--compare-independent", action="store_true")
     parser.add_argument("--gamma", type=float, help="Per-period uncertainty budget")
+    parser.add_argument("--horizon", type=int, default=3)
+    parser.add_argument("--scenario-count", type=int, default=5)
+    parser.add_argument("--scenario-seed", type=int, default=123)
+    parser.add_argument("--reservation-cost", type=float, default=0.5)
     args = parser.parse_args()
     if args.model == "robust_budgeted" and args.gamma is None:
         parser.error("--model robust_budgeted requires --gamma")
@@ -84,6 +90,36 @@ def main() -> None:
             "allocation": greedy.allocation.tolist(),
             "shortage": greedy.shortage.tolist(),
         }
+    elif args.model == "rolling_horizon":
+        from resource_allocation.algorithms.rolling_horizon import solve_rolling_horizon
+        from resource_allocation.models.stochastic import sample_scenarios
+
+        try:
+            realized = sample_scenarios(
+                instance, count=1, seed=args.scenario_seed
+            ).demand[0]
+            rolling = solve_rolling_horizon(
+                instance,
+                realized,
+                horizon=args.horizon,
+                switching_cost=args.switching_cost,
+                require_full_service=args.require_full_service,
+                time_limit=args.time_limit,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        payload["solution"] = {
+            "horizon": args.horizon,
+            "scenario_seed": args.scenario_seed,
+            "switching_cost_rate": args.switching_cost,
+            "period_statuses": rolling.period_statuses,
+            "periods_implemented": rolling.allocation.shape[-1],
+            "observed_demand": realized.tolist(),
+            "objective": rolling.objective,
+            "allocation": rolling.allocation.tolist(),
+            "shortage": rolling.shortage.tolist(),
+            "solve_seconds": rolling.solve_seconds,
+        }
     elif args.model != "inspect":
         from resource_allocation.algorithms.exact_solver import (
             evaluate_independent_plan,
@@ -91,6 +127,7 @@ def main() -> None:
             solve_robust_box,
             solve_robust_budgeted,
             solve_single_period,
+            solve_stochastic,
         )
 
         solve_options = {
@@ -121,6 +158,35 @@ def main() -> None:
                     "shortage_kind": "nominal",
                     "routing": robust.routing.tolist()
                     if robust.routing is not None
+                    else None,
+                }
+            elif args.model == "stochastic":
+                from resource_allocation.models.stochastic import sample_scenarios
+
+                scenarios = sample_scenarios(
+                    instance, count=args.scenario_count, seed=args.scenario_seed
+                )
+                stochastic = solve_stochastic(
+                    instance,
+                    scenarios,
+                    switching_cost=args.switching_cost,
+                    reservation_cost=args.reservation_cost,
+                    **solve_options,
+                )
+                result = stochastic.solution
+                solution_context = {
+                    "scenario_seed": args.scenario_seed,
+                    "scenario_count": args.scenario_count,
+                    "scenario_probabilities": scenarios.probabilities.tolist(),
+                    "reservation_cost_rate": args.reservation_cost,
+                    "switching_cost_rate": args.switching_cost,
+                    "allocation_kind": "shared_reservations",
+                    "shortage_kind": "expected",
+                    "scenario_dispatch": stochastic.dispatch.tolist()
+                    if stochastic.dispatch is not None
+                    else None,
+                    "scenario_shortage": stochastic.scenario_shortage.tolist()
+                    if stochastic.scenario_shortage is not None
                     else None,
                 }
             else:

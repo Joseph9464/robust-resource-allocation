@@ -236,3 +236,47 @@ two deviations of 2 and capacity 12, full service requires
 $10+2\Gamma\le12$. The test suite checks the threshold and fractional
 budgets. The underlying budget dualization follows Bertsimas and Sim,
 *The Price of Robustness* (Operations Research, 2004).
+
+## Two-stage stochastic reservations
+
+Let $D^s_{jt}$ be scenario demand with probability $\pi_s>0$ and
+$\sum_s\pi_s=1$. Choose a shared reservation tensor $q_{ijt}$ before
+knowing the scenario. Apply compatibility and capacity constraints to
+$q$, with $\sum_i q_{ijt}\le\max_s D^s_{jt}$. In scenario $s$, dispatch
+$0\le y^s_{ijt}\le q_{ijt}$ and enforce
+$\sum_i y^s_{ijt}+u^s_{jt}=D^s_{jt}$. Full service fixes $u^s=0$ for the
+supplied scenarios. The shared tensor enforces first-stage
+non-anticipativity. Given the reservation, recourse separates by period,
+so its implementation only needs current demand.
+
+With reservation rate $\rho$ and switching rate $\kappa$, maximize
+
+$$
+\sum_s\pi_s\left[
+  \sum_{j,t}v_j(D^s_{jt}-u^s_{jt})-\sum_{j,t}p_j u^s_{jt}
+  -\sum_{i,j,t}c_{ij}y^s_{ijt}
+\right]
+-\rho\sum_{i,j,t}q_{ijt}
+-\kappa\sum_{i,j,t>0}|q_{ijt}-q_{ij,t-1}|.
+$$
+
+The finite distribution approximates expected performance. The supplied
+generator samples shocks independently and clips negative demand at zero.
+The stochastic objective is risk-neutral. Sampled full service gives no
+guarantee outside the supplied scenarios. The held-out experiment scores
+both fixed plans under this same dispatch objective. Optimal recourse
+fills the lowest-cost reserved links for a request while the marginal
+service gain is positive because capacities already hold for the reservations.
+
+## Rolling horizon with demand persistence
+
+At time $t$, observe $D_{\cdot t}$ and forecast demand for every later
+period in the truncated horizon by repeating this observation. The
+capacity calendar is assumed known. Solve the deterministic model on the
+horizon and apply only its first-period allocation. From the second
+step onward, charge for changes from the immediately preceding applied
+allocation, including closures on links unavailable at the current step.
+The implementation scores only realized service, cost, shortage and changes
+on applied decisions. A missing incumbent stops implementation and returns
+the completed prefix. With mandatory service, an infeasible forecast
+can stop a solve even if its current period alone would have been feasible.

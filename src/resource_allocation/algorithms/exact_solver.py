@@ -1,6 +1,6 @@
 """HiGHS solver and incumbent metadata for the deterministic model."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from time import perf_counter
 
@@ -14,6 +14,7 @@ from ..models.deterministic import build_single_period
 from ..models.multi_period import build_multi_period
 from ..models.robust_box import build_robust_box
 from ..models.robust_budgeted import build_robust_budgeted
+from ..models.stochastic import DemandScenarios, build_stochastic
 
 
 @dataclass(frozen=True, eq=False)
@@ -78,12 +79,7 @@ def _extract_result(
     allocation = shortage = gap = None
     if objective is not None:
         result.solution_loader.load_vars()
-        allocation = np.zeros((*shape, len(blocks)))
-        shortage = np.empty((shape[1], len(blocks)))
-        for t, block in enumerate(blocks):
-            for i, j in block.edges:
-                allocation[i, j, t] = pyo.value(block.allocation[i, j])
-            shortage[:, t] = [pyo.value(block.shortage[j]) for j in block.requests]
+        allocation, shortage = _read_periods(shape, blocks)
         if single:
             allocation, shortage = allocation[:, :, 0], shortage[:, 0]
         if bound is not None and not relaxation:
@@ -105,6 +101,16 @@ def _extract_result(
     )
 
 
+def _read_periods(shape, blocks):
+    allocation = np.zeros((*shape, len(blocks)))
+    shortage = np.empty((shape[1], len(blocks)))
+    for t, block in enumerate(blocks):
+        for i, j in block.edges:
+            allocation[i, j, t] = pyo.value(block.allocation[i, j])
+        shortage[:, t] = [pyo.value(block.shortage[j]) for j in block.requests]
+    return allocation, shortage
+
+
 def solve_multi_period(
     instance: Instance,
     *,
@@ -112,11 +118,13 @@ def solve_multi_period(
     require_full_service: bool = False,
     time_limit: float | None = None,
     relax_integrality: bool = False,
+    initial_allocation: NDArray[np.float64] | None = None,
 ) -> SolveResult:
     """Solve the joint horizon. Allocation axes are (resource, request, period)."""
     model = build_multi_period(
         instance,
         switching_cost=switching_cost,
+        initial_allocation=initial_allocation,
         require_full_service=require_full_service,
     )
     if relax_integrality:
@@ -242,3 +250,50 @@ def solve_robust_budgeted(
         for edge in model.routing_edges:
             routing[edge] = pyo.value(model.routing[edge])
     return BudgetedResult(solution, routing)
+
+
+@dataclass(frozen=True, eq=False)
+class StochasticResult:
+    """Shared reservations in solution.allocation and scenario-specific dispatch."""
+
+    solution: SolveResult
+    dispatch: NDArray[np.float64] | None
+    scenario_shortage: NDArray[np.float64] | None
+
+
+def solve_stochastic(
+    instance: Instance,
+    scenarios: DemandScenarios,
+    *,
+    switching_cost: float,
+    reservation_cost: float,
+    require_full_service: bool = False,
+    time_limit: float | None = None,
+) -> StochasticResult:
+    """Solve the extensive form and return each scenario's recourse."""
+    model = build_stochastic(
+        instance,
+        scenarios,
+        switching_cost=switching_cost,
+        reservation_cost=reservation_cost,
+        require_full_service=require_full_service,
+    )
+    result, elapsed = _run_highs(model, time_limit)
+    reserved = model.reservation
+    blocks = tuple(reserved.period[t] for t in reserved.periods)
+    shape = instance.compatible.shape
+    solution = _extract_result(result, elapsed, shape, blocks)
+    if solution.allocation is None:
+        return StochasticResult(solution, None, None)
+
+    recourse = [
+        _read_periods(
+            shape, tuple(model.dispatch[s].period[t] for t in reserved.periods)
+        )
+        for s in model.scenarios
+    ]
+    dispatch, shortages = (np.stack(arrays) for arrays in zip(*recourse))
+    expected_shortage = np.tensordot(scenarios.probabilities, shortages, axes=1)
+    return StochasticResult(
+        replace(solution, shortage=expected_shortage), dispatch, shortages
+    )

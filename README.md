@@ -136,6 +136,33 @@ Their differences do not isolate the loss in nominal performance. Gamma 10
 protects the routing policy across the entire box. The earlier box model
 uses a different policy and cost basis based on absolute reservations.
 
+## Stochastic planning and rolling horizon
+
+~~~bash
+python main.py --model stochastic --scenario-count 5 --scenario-seed 123
+python main.py --model rolling_horizon --horizon 2 --scenario-seed 123
+python experiments/compare_reservations.py
+~~~
+
+Stochastic planning chooses one shared reservation before observing demand,
+then dispatches within that reservation. For `small` with seed 42, a
+reservation rate of 0.5 and a switching rate of 1, the optimum on five
+training scenarios was 310.91. On 100 independent held-out draws from the same
+synthetic distribution, both plans were scored with the same dispatch and cost rules.
+
+| Reservation strategy | Mean net value | Lowest sampled net value | Mean shortage |
+| --- | ---: | ---: | ---: |
+| Stochastic | 300.95 | 279.22 | 97.37 |
+| Box robust | 293.68 | 272.14 | 102.11 |
+
+The lowest sampled value describes the 100 draws. Box protection applies
+to the modeled interval set, including scenarios outside the sample.
+
+Rolling horizon observes current demand, forecasts by persistence and
+uses the known capacity calendar. On the same single realized trajectory,
+horizons 1, 2 and 3 gave net values 431.47, 431.55 and 431.53, respectively.
+These values come from implemented decisions on one trajectory.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -153,7 +180,7 @@ uses a different policy and cost basis based on absolute reservations.
 
 ## Current scope
 
-Phases 1–6 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness and budgeted routing. Data are entirely synthetic.
+Phases 1–7 validate the generator, deterministic models, greedy baseline, LP relaxation, box robustness budgeted routing, stochastic planning and rolling horizon. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
 later work on outages and resilience. Robust optimization,
@@ -180,3 +207,6 @@ worst-case shortage penalties.
 
 For phase 6, derive the support-function dual, interpret a fractional Gamma,
 and explain how a fixed routing fraction generates adaptive dispatch.
+
+For phase 7, explain which decisions are shared across scenarios, when recourse
+observes demand, and how the rolling policy avoids looking ahead at demand.
