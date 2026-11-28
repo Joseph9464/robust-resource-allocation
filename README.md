@@ -7,7 +7,7 @@ Several resources may serve the same request, and each resource may serve severa
 requests. The research goal is to quantify the trade-off between service value,
 reconfiguration cost and protection against uncertain demand. The current
 implementation generates synthetic instances and solves the nominal
-model on one selected period using Pyomo and HiGHS.
+model on one selected period or jointly over the planning horizon using Pyomo and HiGHS.
 
 ## Quick start
 
@@ -19,6 +19,7 @@ source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python main.py --instance small --seed 42 --uncertainty 0.2
 python main.py --model deterministic --instance small --period 0
+python main.py --model multi_period --instance small --seed 42 --switching-cost 1 --compare-independent
 python -m pytest -v
 ruff check .
 ```
@@ -51,6 +52,28 @@ Use `--time-limit` to bound solver runtime. The JSON uses `null` for
 unavailable values. A feasible incumbent returned at the time limit
 does not establish optimality.
 
+## Deterministic multi-period results
+
+The joint model charges a cost on the absolute change in allocated quantity
+for each resource–request pair between consecutive periods. The independent
+baseline solves each period separately and then pays the same switching
+charge. The baseline may vary when several allocations maximize the
+single-period objective. With `--time-limit`, the limit applies to each
+individual solve.
+
+For `small` with seed 42 and a switching rate of 1 synthetic currency unit
+per unit of flow change, the observed results were:
+
+| Strategy | Operating value | Total flow variation | Net value |
+| --- | ---: | ---: | ---: |
+| Joint plan | 448.12 | 11.27 | 436.85 |
+| Independent periods | 455.43 | 44.15 | 411.29 |
+
+HiGHS reported optimal termination for the joint plan and all three
+individual solves. The joint solve had a zero relative gap. This is a single
+synthetic example. It illustrates how accepting lower operating value can
+reduce switching charges enough to raise net value.
+
 ## Project structure
 
 - `src/resource_allocation/instance.py` defines and validates input arrays.
@@ -58,6 +81,7 @@ does not establish optimality.
   correlated synthetic shocks, costs, compatibility, priorities, uncertainty
   amplitudes and failure-domain labels.
 - `src/resource_allocation/models/deterministic.py` builds the single-period model.
+- `src/resource_allocation/models/multi_period.py` links period models through flow changes.
 - `src/resource_allocation/algorithms/exact_solver.py` runs HiGHS and extracts results.
 - [Mathematical formulation](docs/mathematical_formulation.md) defines the
   nominal objective, units and tight bounds.
@@ -65,10 +89,10 @@ does not establish optimality.
 
 ## Current scope
 
-Phases 1 and 2 validate the generator and the single-period model. Data are entirely synthetic.
+Phases 1–3 validate the generator and deterministic models. Data are entirely synthetic.
 The generator ensures every request has a compatible resource. Capacity can
 still fall short of total demand. Failure-domain labels are available for
-later work on outages and resilience. Multi-period planning, robust optimization,
+later work on outages and resilience. Robust optimization,
 benchmarks and plots are tracked in the roadmap.
 
 The phase 1 concepts to master are the many-to-many flow structure, the demand
@@ -78,3 +102,7 @@ solution feasibility.
 For phase 2, be able to derive the activation bound, compute the toy optimum,
 explain how fixing shortage to zero can make the model infeasible, and
 distinguish an incumbent from an upper bound in a maximization problem.
+
+For phase 3, derive the two linear inequalities for absolute changes and
+explain why the three-period joint optimum can differ from the sum of
+single-period optima after charging switches.

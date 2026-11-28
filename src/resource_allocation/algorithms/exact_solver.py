@@ -11,6 +11,7 @@ from pyomo.contrib.appsi.solvers import Highs
 
 from ..instance import Instance
 from ..models.deterministic import build_single_period
+from ..models.multi_period import build_multi_period
 
 
 @dataclass(frozen=True, eq=False)
@@ -34,19 +35,28 @@ def solve_single_period(
     time_limit: float | None = None,
 ) -> SolveResult:
     """Solve one period with HiGHS and preserve its termination condition."""
-    if time_limit is not None and (not isfinite(time_limit) or time_limit <= 0):
-        raise ValueError("time limit must be positive and finite")
     model = build_single_period(
         instance, period, require_full_service=require_full_service
     )
+    result, elapsed = _run_highs(model, time_limit)
+    return _extract_result(
+        result, elapsed, instance.compatible.shape, (model,), single=True
+    )
+
+
+def _run_highs(model, time_limit):
+    if time_limit is not None and (not isfinite(time_limit) or time_limit <= 0):
+        raise ValueError("time limit must be positive and finite")
     solver = Highs()
     solver.config.load_solution = False
     solver.config.time_limit = time_limit
     solver.highs_options.update(mip_rel_gap=0.0, mip_abs_gap=0.0)
     started = perf_counter()
     result = solver.solve(model)
-    elapsed = perf_counter() - started
+    return result, perf_counter() - started
 
+
+def _extract_result(result, elapsed, shape, blocks, *, single=False) -> SolveResult:
     objective = result.best_feasible_objective
     bound = result.best_objective_bound
     if bound is not None and not isfinite(bound):
@@ -54,10 +64,14 @@ def solve_single_period(
     allocation = shortage = gap = None
     if objective is not None:
         result.solution_loader.load_vars()
-        allocation = np.zeros(instance.compatible.shape)
-        for edge in model.edges:
-            allocation[edge] = pyo.value(model.allocation[edge])
-        shortage = np.array([pyo.value(model.shortage[j]) for j in model.requests])
+        allocation = np.zeros((*shape, len(blocks)))
+        shortage = np.empty((shape[1], len(blocks)))
+        for t, block in enumerate(blocks):
+            for i, j in block.edges:
+                allocation[i, j, t] = pyo.value(block.allocation[i, j])
+            shortage[:, t] = [pyo.value(block.shortage[j]) for j in block.requests]
+        if single:
+            allocation, shortage = allocation[:, :, 0], shortage[:, 0]
         if bound is not None:
             difference = max(0.0, bound - objective)
             gap = (
@@ -74,4 +88,69 @@ def solve_single_period(
         solve_seconds=elapsed,
         allocation=allocation,
         shortage=shortage,
+    )
+
+
+def solve_multi_period(
+    instance: Instance,
+    *,
+    switching_cost: float,
+    require_full_service: bool = False,
+    time_limit: float | None = None,
+) -> SolveResult:
+    """Solve the joint horizon. Allocation axes are (resource, request, period)."""
+    model = build_multi_period(
+        instance,
+        switching_cost=switching_cost,
+        require_full_service=require_full_service,
+    )
+    result, elapsed = _run_highs(model, time_limit)
+    blocks = tuple(model.period[t] for t in model.periods)
+    return _extract_result(result, elapsed, instance.compatible.shape, blocks)
+
+
+@dataclass(frozen=True)
+class IndependentPlan:
+    """Per-period solves evaluated under the joint objective."""
+
+    period_statuses: tuple[str, ...]
+    operating_value: float | None
+    switching_quantity: float | None
+    objective: float | None
+    solve_seconds: float
+
+
+def evaluate_independent_plan(
+    instance: Instance,
+    *,
+    switching_cost: float,
+    require_full_service: bool = False,
+    time_limit: float | None = None,
+) -> IndependentPlan:
+    """Solve each period independently and charge switches afterward."""
+    if not isfinite(switching_cost) or switching_cost < 0:
+        raise ValueError("switching cost must be finite and nonnegative")
+    results = [
+        solve_single_period(
+            instance,
+            t,
+            require_full_service=require_full_service,
+            time_limit=time_limit,
+        )
+        for t in range(instance.demand.shape[1])
+    ]
+    statuses = tuple(result.status for result in results)
+    elapsed = sum(result.solve_seconds for result in results)
+    if any(result.allocation is None for result in results):
+        return IndependentPlan(statuses, None, None, None, elapsed)
+
+    allocation = np.stack([result.allocation for result in results], axis=-1)
+    variation = float(np.abs(np.diff(allocation, axis=-1)).sum())
+    operating_value = sum(result.objective for result in results)
+    return IndependentPlan(
+        statuses,
+        operating_value,
+        variation,
+        operating_value - switching_cost * variation,
+        elapsed,
     )

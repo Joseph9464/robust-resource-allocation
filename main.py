@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from dataclasses import asdict
 
 from resource_allocation.data_generator import GeneratorConfig, generate_instance
 
@@ -17,14 +18,20 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--uncertainty", type=float, default=0.2)
     parser.add_argument(
-        "--model", choices=("inspect", "deterministic"), default="inspect"
+        "--model",
+        choices=("inspect", "deterministic", "multi_period"),
+        default="inspect",
     )
     parser.add_argument(
         "--period", type=int, default=0, help="Zero-based period to solve"
     )
     parser.add_argument("--time-limit", type=float, help="HiGHS time limit in seconds")
     parser.add_argument("--require-full-service", action="store_true")
+    parser.add_argument("--switching-cost", type=float, default=1.0)
+    parser.add_argument("--compare-independent", action="store_true")
     args = parser.parse_args()
+    if args.compare_independent and args.model != "multi_period":
+        parser.error("--compare-independent requires --model multi_period")
     sizes = {
         "small": (5, 10, 3),
         "medium": (20, 50, 7),
@@ -49,20 +56,38 @@ def main() -> None:
         "capacity_per_period": instance.capacity.sum(axis=0).tolist(),
         "demand_per_period": instance.demand.sum(axis=0).tolist(),
     }
-    if args.model == "deterministic":
-        from resource_allocation.algorithms.exact_solver import solve_single_period
+    if args.model != "inspect":
+        from resource_allocation.algorithms.exact_solver import (
+            evaluate_independent_plan,
+            solve_multi_period,
+            solve_single_period,
+        )
 
+        solve_options = {
+            "require_full_service": args.require_full_service,
+            "time_limit": args.time_limit,
+        }
         try:
-            result = solve_single_period(
-                instance,
-                args.period,
-                require_full_service=args.require_full_service,
-                time_limit=args.time_limit,
-            )
+            if args.model == "deterministic":
+                result = solve_single_period(instance, args.period, **solve_options)
+                solution_context = {"period": args.period}
+            else:
+                result = solve_multi_period(
+                    instance, switching_cost=args.switching_cost, **solve_options
+                )
+                solution_context = {"switching_cost_rate": args.switching_cost}
+                if args.compare_independent:
+                    payload["independent_plan"] = asdict(
+                        evaluate_independent_plan(
+                            instance,
+                            switching_cost=args.switching_cost,
+                            **solve_options,
+                        )
+                    )
         except ValueError as error:
             parser.error(str(error))
         payload["solution"] = {
-            "period": args.period,
+            **solution_context,
             "status": result.status,
             "objective": result.objective,
             "best_bound": result.best_bound,

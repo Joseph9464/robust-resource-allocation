@@ -69,3 +69,40 @@ every shortage bound to zero. The reported relative gap is
 the incumbent is nonzero. For a zero incumbent, the gap is zero when the bound
 closes and unavailable otherwise. HiGHS termination and its numerical
 tolerances govern the optimal status.
+
+## Multi-period extension
+
+Repeat the nominal constraints for each period with its own capacities,
+demands and edge bounds. For a transition into period $t>0$, use the
+nonnegative variable $z_{ijt}$ and impose
+
+$$
+\begin{aligned}
+z_{ijt} &\ge y_{ijt}-y_{ij,t-1},\\
+z_{ijt} &\ge y_{ij,t-1}-y_{ijt}.
+\end{aligned}
+$$
+
+Maximize the sum of nominal operating objectives minus
+$\kappa\sum_{i,j,t>0}z_{ijt}$, where $\kappa\ge 0$ is a uniform rate in currency
+per unit of flow change. For positive $\kappa$, every optimum sets
+$z_{ijt}=|y_{ijt}-y_{ij,t-1}|$. For zero rate the implementation omits the
+transition variables and constraints. With a single period, the transition
+sum is empty and the nominal formulation is recovered.
+
+Treat an unavailable edge as zero flow. Starting or ending an allocation
+between periods counts as a change. Moving a unit from one edge to another
+counts on both edges. There is no initial or terminal charge, and binary
+edge toggles have no separate fee. Quantity variation alone leaves the
+activation binaries eliminable in this formulation.
+
+To compare strategies, use each independently solved period's allocation and
+evaluate the combined plan under the same joint objective. This produces a
+feasible benchmark when every period has an incumbent. The joint optimum
+weakly dominates the evaluated benchmark because the joint model can select
+that same plan.
+
+In the two-period test, the cheap resource becomes unavailable in period 1.
+The independent plan has operating value 18 and pays for 2 units of change.
+At rate 3 its net value is 12. The optimal joint plan uses the other resource
+in both periods, earning net value 16 with no change.
